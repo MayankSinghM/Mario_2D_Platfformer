@@ -15,34 +15,37 @@ running = True
 camera_x = 0
 player_rect = pygame.Rect(100,300,50,50)
 
-
-# player_image = pygame.image.load("assests/player.png")
-# player_image = pygame.transform.scale(
-#     player_image,
-#     (player_rect.width, player_rect.height)
-# )
-
-
 mario_sheet = pygame.image.load("Mario1/Characters/Mario.png")
-
-
-# mario_frame = mario_sheet.subsurface((0,0,32,32))
-# mario_frame = pygame.transform.scale(
-#     mario_frame,
-#     (player_rect.width,player_rect.height)
-# )
 
 
 frame_index = 0
 animation_speed = 0.1
 mario_sheet_height = mario_sheet.get_height()
 mario_sheet_width = mario_sheet.get_width()
+
+
+idle_frame1 = mario_sheet.subsurface(32*8,0,32,32)
+idle_frame1 = pygame.transform.scale(
+                        idle_frame1,
+                        (50,50))
+idle_frames = [idle_frame1]
+
 run_frames = []
+
+# jump_frame1 = mario_sheet.subsurface(16*14,0,32,32)
+jump_frame2 = mario_sheet.subsurface(32*15 ,0,32,32)
+# jump_frame1 = pygame.transform.scale(
+#                                 jump_frame1,
+#                                 (50,50))
+jump_frame2 = pygame.transform.scale(jump_frame2,(50,50))
+jump_frames = [jump_frame2,jump_frame2]
 frame_width = 32
 frame_height = 32
 total_frames = mario_sheet_width // 32
+current_animation = []
 
-for i in range(total_frames):
+
+for i in range(9,12):
     
     frame = mario_sheet.subsurface(
         (
@@ -92,25 +95,42 @@ grass_image = pygame.transform.scale(
 ground_rect = pygame.Rect(0,500,5000,100)
 original_ground_image = pygame.image.load("assests/ground.png")
 
-# player_x = 100
-# player_y = 300
 
-# player_width = 50
-# player_height = 50
+
+world_map = [
+
+"........................",
+
+"........................",
+
+"...........XX...........",
+
+"......XXX...............",
+
+"XXXXXXXXXXXXXXXXXXXXXXXX"
+
+]
 
 
 player_speed = 5
-
+facing_right = True
 platforms = [
     pygame.Rect(200,400,200,30),
     pygame.Rect(500,350,200,30),
     pygame.Rect(800,250,150,30),
     pygame.Rect(1000, 200, 300, 20)
 ]
-
-velocity_y = -15
+for  row_index, row in enumerate(world_map):
+    for col_index,tile  in enumerate(row):
+        if tile == "X":
+            x = col_index * tile_size
+            y = row_index * tile_size
+            platforms.append(
+            pygame.Rect(x,y,tile_size,tile_size)
+    )
+velocity_y = 0
 gravity = 0.7
-ground_y = 500
+ground_y = 500 - 10
 ground_image = pygame.transform.scale(
     original_ground_image,
     (5000,height-ground_y)
@@ -119,44 +139,39 @@ ground_image = pygame.transform.scale(
 while running:
     width = screen.get_width()
     height = screen.get_height()
-     
+    
+    move_x = 0
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False 
-        # if event.type == pygame.VIDEORESIZE:
-        #     ground_image = pygame.transform.scale(
-        #             original_ground_image,
-        #             (5000,height-ground_y)
-        #         )
+        
             
     is_grounded = False
     is_moving = False
-    velocity_y += gravity
-    player_rect.y += velocity_y
 
     camera_x = player_rect.centerx - width // 2
 
-    for platform in platforms:
-        if player_rect.colliderect(platform):
-            if velocity_y > 0:
-                player_rect.bottom = platform.top
-                velocity_y = 0
 
     keys = pygame.key.get_pressed()
 
     if player_rect.bottom >= ground_y:
         player_rect.bottom = ground_y
-        velocity_y = 0
+        # velocity_y = 0
         is_grounded = True
 
     if keys[pygame.K_LEFT]:
-        player_rect.x -= player_speed
+        move_x = -player_speed
         is_moving = True
+        facing_right = False
 
     if keys[pygame.K_RIGHT]:
-        player_rect.x += player_speed
-        is_moving = True
+
+        move_x = player_speed
         
+        is_moving = True
+        facing_right = True
+
+    player_rect.x += move_x
 
     if keys[pygame.K_UP]:
         player_rect.y -= player_speed
@@ -164,8 +179,7 @@ while running:
     if keys[pygame.K_DOWN]:
         player_rect.y += player_speed
 
-    if keys[pygame.K_SPACE] and is_grounded:
-        velocity_y = -12
+    
 
     # if keys[pygame.K_UP]:
     #     player_y -= player_speed
@@ -173,6 +187,39 @@ while running:
     # if keys[pygame.K_DOWN]:
     #     player_y += player_speed
     
+    # for platform in platforms:
+    #     if player_rect.colliderect(platform):
+    #         #moving right
+    #         if move_x > 0:
+
+    #             player_rect.right = platform.left
+
+    #         #moving left
+    #         elif move_x < 0:
+
+    #             player_rect.left = platform.right
+
+    
+    velocity_y += gravity
+    player_rect.y += velocity_y
+    for platform in platforms:
+
+        if player_rect.colliderect(platform):
+
+            # Falling onto platform
+            if velocity_y > 0:
+                player_rect.bottom = platform.top
+                velocity_y = 0
+                is_grounded = True
+
+            #hitting underside
+            elif velocity_y <0 and player_rect.top > platform.top:
+                player_rect.top = platform.bottom
+                velocity_y = 0
+
+    if keys[pygame.K_SPACE] and is_grounded:
+        velocity_y = -12
+
     if player_rect.x < 0:
         player_rect.x = 0
 
@@ -183,46 +230,34 @@ while running:
          velocity_y = 15 
     camera_x = max(0, player_rect.centerx - width // 2)
     screen.fill((107,140,255))
-    # pygame.draw.rect(
-    #     screen,
-    #     (140, 59, 1),
-    #     (0, ground_y,width,height-ground_y)
-    # )
-   
-    if is_moving:
-        frame_index += animation_speed
-        if frame_index >=len(run_frames):
-            frame_index = 0
     
-    print(frame_index)
+
+    if not is_grounded:
+        frame_index = 0
+        current_animation = jump_frames
+
+    elif is_moving:
+        current_animation = run_frames
+        frame_index += animation_speed
+        if frame_index >= len(current_animation):
+            frame_index = 0
+
+    else:
+        frame_index = 0
+        current_animation = idle_frames
+    current_frame = current_animation[int(frame_index)]
+    if not facing_right:
+        current_frame = pygame.transform.flip(
+                current_frame,
+                True,
+                False
+                )
     screen.blit(
-        run_frames[int(frame_index)],
+        current_frame,
         (player_rect.x-camera_x,
           player_rect.y)
     )
-    # screen.blit(
-    #     ground_image,
-    #     (
-    #         0,
-    #         ground_rect.y
-    #     )
-    # )
-
-    # screen.blit(
-    #     grass_image,
-    #     (
-    #         player_rect.x-camera_x,
-    #         ground_rect.y+25
-    #     )
-    # )
-    # screen.blit(
-    #     player_image,
-    #     (
-    #         player_rect.x-camera_x,
-    #         player_rect.y
-    #     )
-    # )
-
+   
 
     for platform in platforms:
         for x in range(
