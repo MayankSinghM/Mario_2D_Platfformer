@@ -14,6 +14,7 @@ pygame.display.set_caption("Mario")
 running = True
 camera_x = 0
 player_rect = pygame.Rect(100,300,50,50)
+player_rect.y
 
 mario_sheet = pygame.image.load("Mario1/Characters/Mario.png")
 
@@ -93,53 +94,71 @@ grass_image = pygame.transform.scale(
     (50,50)
 )
 ground_rect = pygame.Rect(0,500,5000,100)
-original_ground_image = pygame.image.load("assests/ground.png")
-
 
 
 world_map = [
+"XXX...........XXXXXXXX..............XXXXXXXX...............XXXXXXXX...XXXXXXXXXXXXXXX...........................XXXXXXXXXXXX....XXXXXXXXXXXXXXXXX...XXXXXXXXXXXXXX",
 
-"........................",
+".....XXXX..XXXXX....XXXXXXX.......XXX"
 
-"........................",
+# "........................",
 
-"...........XX...........",
+# "...........XX...........",
 
-"......XXX...............",
-
-"XXXXXXXXXXXXXXXXXXXXXXXX"
-
+# "......XXX...............",
 ]
+print(len(world_map[0]))
 
 
 player_speed = 5
 facing_right = True
-platforms = [
-    pygame.Rect(200,400,200,30),
-    pygame.Rect(500,350,200,30),
-    pygame.Rect(800,250,150,30),
-    pygame.Rect(1000, 200, 300, 20)
-]
-for  row_index, row in enumerate(world_map):
-    for col_index,tile  in enumerate(row):
+platforms = []
+# platforms = [
+#     pygame.Rect(200,400,200,30),
+#     pygame.Rect(500,350,200,30),
+#     pygame.Rect(800,250,150,30),
+#     pygame.Rect(1000, 200, 300, 30)
+# ]
+
+# x,y = 0,0
+# for  row_index, row in enumerate(world_map):
+#     for col_index,tile  in enumerate(row):
+#         if tile == "X":
+#             x = col_index * tile_size + 1000
+#             y = 200
+#             platforms.append(pygame.Rect(x,y,tile_size,tile_size))
+#         else:
+#             x += 100
+#         x+=50
+world_offset_y = 400
+world_offset_x = 200
+for row_index, row in enumerate(world_map):
+    world_offset_y -= 10
+    for col_index, tile in enumerate(row):
+
         if tile == "X":
-            x = col_index * tile_size
-            y = row_index * tile_size
+
+            x = col_index * tile_size + world_offset_x
+
+            y = row_index * tile_size +world_offset_y
+
             platforms.append(
-            pygame.Rect(x,y,tile_size,tile_size)
-    )
+                pygame.Rect(
+                    x,
+                    y,
+                    tile_size,
+                    tile_size
+                )
+            )
+
 velocity_y = 0
 gravity = 0.7
-ground_y = 500 - 10
-ground_image = pygame.transform.scale(
-    original_ground_image,
-    (5000,height-ground_y)
-)
+ground_y = 500
 
 while running:
     width = screen.get_width()
     height = screen.get_height()
-    
+    # print(player_rect.bottom)
     move_x = 0
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -153,11 +172,12 @@ while running:
 
 
     keys = pygame.key.get_pressed()
-
     if player_rect.bottom >= ground_y:
         player_rect.bottom = ground_y
-        # velocity_y = 0
+        
+        velocity_y = 0
         is_grounded = True
+    
 
     if keys[pygame.K_LEFT]:
         move_x = -player_speed
@@ -180,7 +200,7 @@ while running:
         player_rect.y += player_speed
 
     
-
+     
     # if keys[pygame.K_UP]:
     #     player_y -= player_speed
 
@@ -200,12 +220,13 @@ while running:
     #             player_rect.left = platform.right
 
     
-    velocity_y += gravity
-    player_rect.y += velocity_y
+    
+    
+    
+    # player_rect.y += velocity_y
     for platform in platforms:
 
         if player_rect.colliderect(platform):
-
             # Falling onto platform
             if velocity_y > 0:
                 player_rect.bottom = platform.top
@@ -213,13 +234,16 @@ while running:
                 is_grounded = True
 
             #hitting underside
-            elif velocity_y <0 and player_rect.top > platform.top:
+            elif velocity_y <0 and player_rect.top < platform.bottom:
                 player_rect.top = platform.bottom
                 velocity_y = 0
-
+    
     if keys[pygame.K_SPACE] and is_grounded:
         velocity_y = -12
 
+
+    velocity_y += gravity
+    player_rect.y += velocity_y
     if player_rect.x < 0:
         player_rect.x = 0
 
@@ -255,25 +279,37 @@ while running:
     screen.blit(
         current_frame,
         (player_rect.x-camera_x,
-          player_rect.y)
+        player_rect.y)
     )
    
 
-    for platform in platforms:
-        for x in range(
-            platform.x,
-            platform.right,
-            tile_size
-        ):
-            screen.blit(
-                dirt_tile3,
-                (
-                    x-camera_x,
-                    platform.y
-                )
-            )
-        
+    # for platform in platforms:
+    #     for x in range(
+    #         platform.x,
+    #         platform.right,
+    #         tile_size
+    #     ):
+    #         screen.blit(
+    #             dirt_tile3,
+    #             (
+    #                 x-camera_x,
+    #                 platform.y
+    #             )
+    #         )
 
+    for platform in platforms:
+
+        screen.blit(
+
+            dirt_tile3,
+
+            (
+                platform.x - camera_x,
+                platform.y
+            )
+    )
+
+    
     for  x in range(0,5000, tile_size):
         for y in range(
             ground_rect.y + tile_size,
