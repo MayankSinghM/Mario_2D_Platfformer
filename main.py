@@ -8,6 +8,7 @@ height = 600
 velocity_y = 0
 gravity = 0.5
 ground_y = 500
+player_health = 3
 
 screen = pygame.display.set_mode((width,height),pygame.RESIZABLE)
 
@@ -101,10 +102,10 @@ castle_image = pygame.transform.scale(
     (100,100)
 )
 
-cloud_image = pygame.image.load("Mario1\Tilesets\cloud.jpg")
-cloud_image1 = cloud_image.subsurface((150,250,850,300))
+
+cloud_image = pygame.image.load("Mario1\Tilesets\cloud11.png")
 cloud_image1 = pygame.transform.scale(
-    cloud_image1,
+    cloud_image,
     (200,100)
 )
 cloud_image = pygame.transform.scale(
@@ -126,25 +127,23 @@ coin_frame_index = 0
 coin_animation_speed = 0.15
 ground_rect = pygame.Rect(0,500,5000,100)
 
-# enemies_images = []
-# enemy_sheet = pygame.image.load("Mario1\Characters\Enemies.png")
-# for i in range(1,10):
-#     frame = enemy_sheet.subsurface(
-#         i*frame_width,
-#         0,
-#         frame_width,
-#         frame_height
-#     )
-#     frame = pygame.transform.scale(
-#         frame,
-#         (50,50)
-#     )
-#     enemies_images.append(frame)
-# enemy = {
-#     "rect": pygame.Rect(x,y,50,50),
-#     "speed": 2,
-#     "direction": -1
-# }
+enemies_images = []
+enemies = []
+damage_cooldown = 0
+enemy_sheet = pygame.image.load("Mario1\Characters\Enemies.png")
+for i in range(1,10):
+    frame = enemy_sheet.subsurface(
+        i*frame_width,
+        0,
+        frame_width,
+        frame_height
+    )
+    frame = pygame.transform.scale(
+        frame,
+        (50,50)
+    )
+    enemies_images.append(frame)
+
 
 world_map = [
     
@@ -152,11 +151,15 @@ world_map = [
 
 ".......o.....o.....o........o.......o........o......o....o...o.......o........o..........o...o...o",
 
-"gg......o.....bbbbbb....o.........bbbbbb....o.......ggggggg.........bbbbbbb....o.....ggg..........",
+"gg......o.....bbbbbb....o.........bbbbbb....o.......ggggggge.........bbbbbbb....o.....ggg..........",
 
-"....bbbb..ggggg........bbbbbbbb......o......ggggg....o......bbbbbbbb.............ggggggg........o ..",
+"....bbbbe..ggggge........bbbbbbbb......o......ggggg....o......bbbbbbbbe.............ggggggge........o ..",
 
-"..k...o.....k.....o......k....o......k..........o.......o......k........o.........k....................k.",
+"..k....o......k......o......k....o......k..........o.......o......k........o.........k....................k.",\
+
+"e....e.......................e.............e........................e..........e.............................e",
+
+"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
 
 
 
@@ -164,7 +167,7 @@ world_map = [
 
 # "......XXX........... ....",
 ]
-
+c = 0
 score = 0
 coins = []
 solid_tiles = []
@@ -262,6 +265,30 @@ for row_index, row in enumerate(world_map):
                     tile_size
                 )
             )
+        elif tile == "e":
+            x = col_index * tile_size + world_offset_x
+            y = row_index * row_gap + world_offset_y
+            enemy = {
+                "rect":pygame.Rect(
+                    x,y-50,50,50
+                ),
+                "speed": 2,
+                "direction":-1,
+                "velocity_y":0,
+                "is_grounded":False
+            }
+            enemies.append(enemy)
+        elif tile == "h":
+            x = col_index * tile_size
+            y = ground_rect.y
+            solid_tiles.append(("h",
+                pygame.Rect(
+                    x,
+                    y,
+                    tile_size,
+                    tile_size)
+
+            ))  
 
 
 
@@ -270,6 +297,7 @@ for row_index, row in enumerate(world_map):
 
 
 while running:
+    
     width = screen.get_width()
     height = screen.get_height()
     # print(player_rect.bottom)
@@ -326,9 +354,132 @@ while running:
             elif velocity_y <0 and player_rect.top < platform[1].bottom:
                 player_rect.top = platform[1].bottom
                 velocity_y = 0
-    
-    
 
+
+    if damage_cooldown > 0:
+            damage_cooldown-=1
+    for enemy in enemies[:]:
+        
+                
+        # EDGE DETECTION
+       
+
+        if enemy["direction"] > 0:
+
+            check_x = enemy["rect"].right + 1
+
+        else:
+
+            check_x = enemy["rect"].left - 1
+
+
+        check_y = enemy["rect"].bottom + 1
+
+
+        ground_found = False
+ 
+       
+    
+        for platform in solid_tiles:
+
+            rect = platform[1]
+
+
+            if rect.collidepoint(check_x, check_y):
+
+                ground_found = True
+
+                break
+
+
+        if not ground_found:
+
+            enemy["direction"] *= -1
+        old_x = enemy["rect"].x 
+        #move enemy  #horizontal movement
+        enemy["rect"].x += (
+            enemy["speed"] * enemy["direction"])       
+                
+        #horizontal collision
+        for platform in solid_tiles:
+
+            rect = platform[1]
+            if enemy["rect"].colliderect(rect) and abs(enemy["rect"].bottom - rect.top) > 10:
+                #moving right
+                if enemy["direction"] > 0:
+                    #stop enemy at wall
+                    enemy["rect"].right = rect.left
+                #moving left
+                else:
+                    #stop enemy at wall
+                    enemy["rect"].left = rect.right
+
+                #turn around
+                enemy["direction"] *= -1
+                break
+       
+        
+            #apply gravity
+        enemy["velocity_y"]+=gravity
+
+            #vertical movement
+        enemy["rect"].y += enemy["velocity_y"]
+
+            #reset grounded
+        enemy["is_grounded"]=False
+
+    #     #vertical collision
+
+        for platform in solid_tiles:
+            rect = platform[1]
+            if enemy["rect"].colliderect(rect):
+
+                #falling down
+                if enemy["velocity_y"]>0:
+
+                    #place enemy top
+                    enemy["rect"].bottom = rect.top
+
+                    #stop failing
+                    enemy["velocity_y"] = 0
+
+                    #enemy stading on surface
+                    enemy["is_grounded"] = True
+
+                #Hitting ceiling
+
+                elif enemy["velocity_y"] < 0:
+                    #place enemy below block
+                    enemy["rect"].top = rect.bottom
+
+                    #stop upward movement
+                    enemy["velocity_y"] = 0
+
+
+        #player - enemy collision
+        if player_rect.colliderect(enemy["rect"]):
+
+            #player stomps enemy
+            if (velocity_y > 0 and player_rect.bottom < enemy["rect"].centery): 
+                enemies.remove(enemy)
+                #bounce player upward
+                velocity_y = -10
+
+            #player take damage
+            else:
+                
+                if damage_cooldown == 0:
+                    
+                    print(f"player damaged")
+                    player_health-=1
+                    print(player_health)
+                    damage_cooldown = 49
+
+    if player_health <= 0:
+
+        print("GAME OVER")
+    
+    
     if keys[pygame.K_SPACE] and is_grounded:
         velocity_y = -15
     if keys[pygame.K_UP] and is_grounded:
@@ -372,7 +523,7 @@ while running:
                 )
     if player_rect.y<=0:
         player_rect.y = 0
-
+    
     for platform in solid_tiles:
         
         if platform[0]=="b":
@@ -397,6 +548,23 @@ while running:
                     platform[1].y
                 )
             )
+
+        elif platform[0] == "h":
+            screen.blit(
+
+                grass_tile,
+                (
+                    platform[1].x - camera_x,
+                    platform[1].y 
+                )
+            )
+        elif platform[0]=="e":
+            rect = platform[1]
+            if enemy["rect"].colliderect(rect):
+                enemy["direction"] *= -1
+
+                break
+        
         
  
     for platform in decorative_tiles:
@@ -427,6 +595,16 @@ while running:
         (player_rect.x-camera_x,
         player_rect.y)
     )
+    
+
+    for enemy in enemies:
+        screen.blit(
+            enemies_images[1],
+            (
+                enemy["rect"].x - camera_x,
+                enemy["rect"].y
+            )
+        )
     coin_frame_index += coin_animation_speed
     if coin_frame_index >= len(coin_frames):
         coin_frame_index = 0
@@ -452,20 +630,20 @@ while running:
         (255,255,255)
     )
     screen.blit(score_text,(20,20))
-    for  x in range(0,5000, tile_size):
-        for y in range(
-            ground_rect.y + tile_size,
-            height,
-            tile_size+50
-        ):
-            screen.blit(
+    # for  x in range(0,5000, tile_size):
+    #     for y in range(
+    #         ground_rect.y + tile_size,
+    #         height,
+    #         tile_size+50
+    #     ):
+    #         screen.blit(
 
-                grass_tile,
-                (
-                    x-camera_x,
-                    y-50
-                )
-            )
+    #             grass_tile,
+    #             (
+    #                 x-camera_x,
+    #                 y-50
+    #             )
+    #         )
     for x in range(0, 5000, tile_size):
 
         for y in range(
@@ -483,8 +661,21 @@ while running:
                     y
                 )
             )
+    font = pygame.font.SysFont(None,40)
+    health_text = font.render(
 
+        f"Health: {player_health}",
 
+        True,
+
+        (255,255,255)
+
+    )
+
+    screen.blit(
+        health_text,
+        (20,50)
+    )
     pygame.display.update()
 
 
