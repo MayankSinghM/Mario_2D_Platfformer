@@ -95,6 +95,11 @@ grass_image = pygame.transform.scale(
     (50,50)
 )
 
+heart_image = pygame.image.load("Mario1\Tilesets\heart_image.png")
+heart_image = pygame.transform.scale(
+    heart_image,
+    (32,32)
+)
 
 castle_image = pygame.image.load("Mario1\Tilesets\Castle.png") 
 castle_image = pygame.transform.scale(
@@ -151,13 +156,13 @@ world_map = [
 
 ".......o.....o.....o........o.......o........o......o....o...o.......o........o..........o...o...o",
 
-"gg......o.....bbbbbb....o.........bbbbbb....o.......ggggggge.........bbbbbbb....o.....ggg..........",
+"gg......or.....bbbbbb....o.........bbbbbb....o.......ggggggge.........bbbbbbb....o.....ggg..........",
 
 "....bbbbe..ggggge........bbbbbbbb......o......ggggg....o......bbbbbbbbe.............ggggggge........o ..",
 
-"..k....o......k......o......k....o......k..........o.......o......k........o.........k....................k.",\
+"..k....o......k......o......k....o......k..........o.......o......k........o.........k....................k.",
 
-"e....e.......................e.............e........................e..........e.............................e",
+".......e....e.......................e.............e........................e..........e.............................e",
 
 "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
 
@@ -170,6 +175,7 @@ world_map = [
 c = 0
 score = 0
 coins = []
+hearts = []
 solid_tiles = []
 decorative_tiles = []
 tile_images = {
@@ -289,15 +295,38 @@ for row_index, row in enumerate(world_map):
                     tile_size)
 
             ))  
+        elif tile == "r":
+            x = col_index * tile_size + world_offset_x
+            y = row_index + row_gap + world_offset_y
+            hearts.append((pygame.Rect(
+                            x,
+                            y,
+                            tile_size,
+                            tile_size
+                          )))
 
 
 
 
 
 
-
+pygame.mixer.init()
+jump_sound = pygame.mixer.Sound("Mario1\sounds\jump.mp3")
+coin_sound = pygame.mixer.Sound("Mario1\sounds\coin_received.mp3")
+stomp_sound = pygame.mixer.Sound("Mario1\sounds\stomp_sound.mp3")
+damage_sound = pygame.mixer.Sound("Mario1\sounds\damage.mp3")
+pygame.mixer.music.load(r"Mario1\sounds\background_sound.mp3")
+pygame.mixer.music.play(-1)
+game_over_sound = pygame.mixer.Sound("Mario1\sounds\game_over.mp3")
+font = pygame.font.SysFont(None,40)
+spawn_x = 100
+spawn_y = 300
 while running:
-    
+    if player_health<=0:
+        player_rect.x = spawn_x
+        player_rect.y = spawn_y
+        velocity_y = 0
+        player_health = 3
     width = screen.get_width()
     height = screen.get_height()
     # print(player_rect.bottom)
@@ -310,9 +339,13 @@ while running:
     is_grounded = False
     is_moving = False
 
-    camera_x = player_rect.centerx - width // 2
-
-
+    # target_camera_x = player_rect.centerx - width // 2
+    #falling death
+    if player_rect.y > height+200:
+        player_rect.x = spawn_x
+        player_rect.y = spawn_y
+        velocity_y = 0
+        player_health = 3
     keys = pygame.key.get_pressed()
     if player_rect.bottom >= ground_y:
         player_rect.bottom = ground_y
@@ -358,51 +391,34 @@ while running:
 
     if damage_cooldown > 0:
             damage_cooldown-=1
-    for enemy in enemies[:]:
-        
-                
+
+
+    for enemy in enemies[:]:   
         # EDGE DETECTION
-       
-
         if enemy["direction"] > 0:
-
             check_x = enemy["rect"].right + 1
-
         else:
-
             check_x = enemy["rect"].left - 1
-
-
         check_y = enemy["rect"].bottom + 1
-
 
         ground_found = False
  
-       
-    
         for platform in solid_tiles:
-
             rect = platform[1]
-
-
             if rect.collidepoint(check_x, check_y):
-
                 ground_found = True
-
                 break
 
-
         if not ground_found:
-
             enemy["direction"] *= -1
         old_x = enemy["rect"].x 
+
         #move enemy  #horizontal movement
         enemy["rect"].x += (
             enemy["speed"] * enemy["direction"])       
                 
         #horizontal collision
         for platform in solid_tiles:
-
             rect = platform[1]
             if enemy["rect"].colliderect(rect) and abs(enemy["rect"].bottom - rect.top) > 10:
                 #moving right
@@ -464,7 +480,7 @@ while running:
                 enemies.remove(enemy)
                 #bounce player upward
                 velocity_y = -10
-
+                stomp_sound.play()
             #player take damage
             else:
                 
@@ -474,14 +490,19 @@ while running:
                     player_health-=1
                     print(player_health)
                     damage_cooldown = 49
+                    damage_sound.play()
+
 
     if player_health <= 0:
 
         print("GAME OVER")
+        score = 0
+        game_over_sound.play()
     
     
     if keys[pygame.K_SPACE] and is_grounded:
         velocity_y = -15
+        jump_sound.play()
     if keys[pygame.K_UP] and is_grounded:
         player_rect.y -= player_speed
 
@@ -495,7 +516,11 @@ while running:
         
     if velocity_y > 15:
          velocity_y = 15 
-    camera_x = max(0, player_rect.centerx - width // 2)
+
+       
+    target_camera_x = max(0, player_rect.centerx - width // 2)  
+    camera_x += (target_camera_x - camera_x ) * 0.1
+    camera_x = int(camera_x)
     screen.fill((107,140,255))
     
 
@@ -562,11 +587,9 @@ while running:
             rect = platform[1]
             if enemy["rect"].colliderect(rect):
                 enemy["direction"] *= -1
-
                 break
         
         
- 
     for platform in decorative_tiles:
 
         if platform[0]=="k":
@@ -605,6 +628,20 @@ while running:
                 enemy["rect"].y
             )
         )
+    for heart in hearts:
+        screen.blit(
+            heart_image,
+            (
+                heart.x - camera_x,
+                heart.y
+            ) 
+        )
+    for heart in hearts[:]:
+        if player_rect.colliderect(heart):
+
+            hearts.remove(heart)
+            player_health += 1
+
     coin_frame_index += coin_animation_speed
     if coin_frame_index >= len(coin_frames):
         coin_frame_index = 0
@@ -622,13 +659,14 @@ while running:
 
             coins.remove(coin)
             score+=1
-    font = pygame.font.SysFont(None,40)
+            coin_sound.play()
 
     score_text = font.render(
         f"Score: {score}",
         True,
         (255,255,255)
     )
+   
     screen.blit(score_text,(20,20))
     # for  x in range(0,5000, tile_size):
     #     for y in range(
@@ -662,20 +700,18 @@ while running:
                 )
             )
     font = pygame.font.SysFont(None,40)
-    health_text = font.render(
+    
+    for i in range(player_health):
 
-        f"Health: {player_health}",
+        screen.blit(
+            heart_image,
+            (
+                20 + i * 40,
+                50
+            )
+        )
 
-        True,
-
-        (255,255,255)
-
-    )
-
-    screen.blit(
-        health_text,
-        (20,50)
-    )
+   
     pygame.display.update()
 
 
