@@ -79,7 +79,9 @@ grass_tile = pygame.transform.scale(
 dirt_tile1 = OverWorld_image.subsurface((0, 0, 16, 16))
 dirt_tile2 = OverWorld_image.subsurface((16, 0, 16, 16))
 dirt_tile3 = OverWorld_image.subsurface((32, 0, 16, 16))
-dirt_tile4 = OverWorld_image.subsurface((64, 0, 16, 16))
+dirt_tile4= OverWorld_image.subsurface((48,0,16,16))
+question_block_image = OverWorld_image.subsurface((64, 0, 16, 16))
+
 
 dirt_tile1 = pygame.transform.scale(
     dirt_tile1,
@@ -88,6 +90,16 @@ dirt_tile1 = pygame.transform.scale(
 
 dirt_tile3 = pygame.transform.scale(
     dirt_tile3,
+    (50,50)
+)
+
+dirt_tile4 = pygame.transform.scale(
+    dirt_tile4,
+    (50,50)
+)
+
+question_block_image = pygame.transform.scale(
+    question_block_image,
     (50,50)
 )
 grass_image = pygame.transform.scale(
@@ -128,6 +140,19 @@ coin_image7 = pygame.image.load("Mario1\goldCoin\goldCoin4.png")
 coin_image8 = pygame.image.load("Mario1\goldCoin\goldCoin4.png")
 coin_image8 = pygame.image.load("Mario1\goldCoin\goldCoin4.png")
 coin_frames = [coin_image1,coin_image2,coin_image3,coin_image4,coin_image5,coin_image6,coin_image7,coin_image8]
+coin_frames = [
+    pygame.transform.scale(img, (50, 50))
+    for img in [
+        coin_image1,
+        coin_image2,
+        coin_image3,
+        coin_image4,
+        coin_image5,
+        coin_image6,
+        coin_image7,
+        coin_image8
+    ]
+]
 coin_frame_index = 0
 coin_animation_speed = 0.15
 ground_rect = pygame.Rect(0,500,5000,100)
@@ -156,28 +181,33 @@ world_map = [
 
 ".......o.....o.....o........o.......o........o......o....o...o.......o........o..........o...o...o",
 
-"gg......or.....bbbbbb....o.........bbbbbb....o.......ggggggge.........bbbbbbb....o.....ggg..........",
+"ggqr......or.....bbbbbb....o.........bbbbbb....o.......ggggggger.........bbbbbbb....o.....gggqq..........",
 
-"....bbbbe..ggggge........bbbbbbbb......o......ggggg....o......bbbbbbbbe.............ggggggge........o ..",
+"....bqbqbe..ggggge........bqbqbqb......o......gggggr....o......bqbqbe......bqbq.......ggggqe........or..",
 
-"..k....o......k......o......k....o......k..........o.......o......k........o.........k....................k.",
+"..k....o......k......o......k....or......k..........o.......o......k........or.........k....................k.",
 
 ".......e....e.......................e.............e........................e..........e.............................e",
 
 "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
 
-
+"hhhhhhhhhhhhhhhhhhhhhhh"
 
 
 
 # "......XXX........... ....",
 ]
+
+
+
 c = 0
 score = 0
 coins = []
 hearts = []
 solid_tiles = []
 decorative_tiles = []
+interactive_tiles = []
+flying_coins = []
 tile_images = {
 
     "g": grass_tile,
@@ -192,7 +222,7 @@ tile_images = {
 print(len(world_map[0]))
 
 
-player_speed = 10
+player_speed = 5
 facing_right = True
 platforms = []
 
@@ -224,7 +254,7 @@ for row_index, row in enumerate(world_map):
             x = col_index * tile_size + world_offset_x
 
             y = row_index * row_gap + world_offset_y 
-
+            # print(y)
             solid_tiles.append(("g",
                 pygame.Rect(
                     x,
@@ -297,7 +327,8 @@ for row_index, row in enumerate(world_map):
             ))  
         elif tile == "r":
             x = col_index * tile_size + world_offset_x
-            y = row_index + row_gap + world_offset_y
+            y = row_index * row_gap + world_offset_y
+            print(y)
             hearts.append((pygame.Rect(
                             x,
                             y,
@@ -305,7 +336,22 @@ for row_index, row in enumerate(world_map):
                             tile_size
                           )))
 
-
+        elif tile == "q":
+            x = col_index * tile_size + world_offset_x
+            y = row_index * row_gap + world_offset_y
+            rect = pygame.Rect(
+                x,
+                y,
+                tile_size,
+                tile_size
+            )
+            interactive_tiles.append(
+                {
+                    "type": "q",
+                    "rect": rect,
+                    "used": False
+                }
+            )
 
 
 
@@ -316,7 +362,9 @@ coin_sound = pygame.mixer.Sound("Mario1\sounds\coin_received.mp3")
 stomp_sound = pygame.mixer.Sound("Mario1\sounds\stomp_sound.mp3")
 damage_sound = pygame.mixer.Sound("Mario1\sounds\damage.mp3")
 pygame.mixer.music.load(r"Mario1\sounds\background_sound.mp3")
-pygame.mixer.music.play(-1)
+# pygame.mixer.music.play(-1)
+
+
 game_over_sound = pygame.mixer.Sound("Mario1\sounds\game_over.mp3")
 font = pygame.font.SysFont(None,40)
 spawn_x = 100
@@ -373,9 +421,35 @@ while running:
     if keys[pygame.K_DOWN]:
         player_rect.y += player_speed
 
+    for platform in interactive_tiles:
+
+        if player_rect.colliderect(platform["rect"]):
+            rect = platform["rect"]
+            if velocity_y > 0:
+                player_rect.bottom = platform["rect"].top
+                velocity_y = 0
+                is_grounded = True
+            if velocity_y < 0 and player_rect.top < platform["rect"].bottom:
+                player_rect.top = platform["rect"].bottom
+                velocity_y = 0
+                if platform["type"] == "q":
+                    if not platform["used"]:
+                        platform["used"] = True
+                        
+                        flying_coins.append({
+                            "x" : rect.x,
+                            "y" : rect.y,
+                            "velocity_y": -8,
+                            "timer" : 30
+                        })
+                        score+=1
+                    platform["used"]= True
+                    platform["type"] = "d3"
+
     for platform in solid_tiles:
         # if platform[0]=="k" or platform[0]=="c":
         #     continue
+        
         if player_rect.colliderect(platform[1]):
             # Falling onto platform
             if velocity_y > 0:
@@ -386,9 +460,16 @@ while running:
             #hitting underside
             elif velocity_y <0 and player_rect.top < platform[1].bottom:
                 player_rect.top = platform[1].bottom
-                velocity_y = 0
+                velocity_y = 0 
 
+    
 
+    for coin in flying_coins[:]:
+        coin["y"] += coin["velocity_y"]   
+        coin["velocity_y"] += 0.5
+        coin["timer"] -= 1
+        if coin["timer"] <= 0:
+            flying_coins.remove(coin)       
     if damage_cooldown > 0:
             damage_cooldown-=1
 
@@ -408,7 +489,11 @@ while running:
             if rect.collidepoint(check_x, check_y):
                 ground_found = True
                 break
-
+        for platform in interactive_tiles:
+            rect = platform["rect"]
+            if rect.collidepoint(check_x,check_y):
+                ground_found = True
+                break
         if not ground_found:
             enemy["direction"] *= -1
         old_x = enemy["rect"].x 
@@ -480,7 +565,9 @@ while running:
                 enemies.remove(enemy)
                 #bounce player upward
                 velocity_y = -10
-                stomp_sound.play()
+                # stomp_sound.play()
+
+
             #player take damage
             else:
                 
@@ -490,19 +577,22 @@ while running:
                     player_health-=1
                     print(player_health)
                     damage_cooldown = 49
-                    damage_sound.play()
+                    # damage_sound.play()
 
 
     if player_health <= 0:
 
         print("GAME OVER")
         score = 0
-        game_over_sound.play()
+        # game_over_sound.play()
     
     
     if keys[pygame.K_SPACE] and is_grounded:
         velocity_y = -15
-        jump_sound.play()
+        # jump_sound.play()
+
+
+
     if keys[pygame.K_UP] and is_grounded:
         player_rect.y -= player_speed
 
@@ -546,6 +636,7 @@ while running:
                 True,
                 False
                 )
+        
     if player_rect.y<=0:
         player_rect.y = 0
     
@@ -555,7 +646,7 @@ while running:
 
             screen.blit(
 
-                dirt_tile3,
+                dirt_tile4,
 
                 (
                     platform[1].x - camera_x,
@@ -588,8 +679,38 @@ while running:
             if enemy["rect"].colliderect(rect):
                 enemy["direction"] *= -1
                 break
-        
-        
+
+    speed = -10
+    for platform in interactive_tiles:
+        if platform["type"] == "q":
+            if not platform["used"]:
+                screen.blit(
+                    question_block_image,
+                    (
+                        platform["rect"].x - camera_x,
+                        platform["rect"].y
+                    )
+                )
+            else:
+                screen.blit(
+                    question_block_image,
+                    (
+                        platform["rect"].x - camera_x,
+                        platform["rect"].y
+                    )
+                )
+        if platform["type"] == "d3":
+            
+            screen.blit(
+                dirt_tile3,
+                (
+                    platform["rect"].x - camera_x,
+                    platform["rect"].y
+                )
+            )
+           
+            
+
     for platform in decorative_tiles:
 
         if platform[0]=="k":
@@ -619,6 +740,7 @@ while running:
         player_rect.y)
     )
     
+    
 
     for enemy in enemies:
         screen.blit(
@@ -628,12 +750,16 @@ while running:
                 enemy["rect"].y
             )
         )
+   
     for heart in hearts:
+        
+
         screen.blit(
             heart_image,
             (
                 heart.x - camera_x,
                 heart.y
+                
             ) 
         )
     for heart in hearts[:]:
@@ -646,6 +772,16 @@ while running:
     if coin_frame_index >= len(coin_frames):
         coin_frame_index = 0
     current_coin_frame = coin_frames[int(coin_frame_index)]
+
+
+    for coin in flying_coins:
+        screen.blit(
+            current_coin_frame,
+            (
+                coin["x"] - camera_x,
+                coin["y"]
+            )
+        )
     for coin in coins:
         screen.blit(
             current_coin_frame,
@@ -659,7 +795,9 @@ while running:
 
             coins.remove(coin)
             score+=1
-            coin_sound.play()
+            # coin_sound.play()
+
+
 
     score_text = font.render(
         f"Score: {score}",
