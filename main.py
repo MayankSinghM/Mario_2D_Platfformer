@@ -9,7 +9,7 @@ velocity_y = 0
 gravity = 0.5
 ground_y = 500
 player_health = 3
-
+player_state = "small"
 screen = pygame.display.set_mode((width,height),pygame.RESIZABLE)
 
 clock = pygame.time.Clock()
@@ -28,7 +28,12 @@ animation_speed = 0.1
 mario_sheet_height = mario_sheet.get_height()
 mario_sheet_width = mario_sheet.get_width()
 
-
+big_idle_frame1 = mario_sheet.subsurface(32*17,0,32,32)
+big_idle_frame1 = pygame.transform.scale(
+    big_idle_frame1,
+    (80,80)
+)
+big_idle_frames = [big_idle_frame1]
 idle_frame1 = mario_sheet.subsurface(32*8,0,32,32)
 idle_frame1 = pygame.transform.scale(
                         idle_frame1,
@@ -36,9 +41,14 @@ idle_frame1 = pygame.transform.scale(
 idle_frames = [idle_frame1]
 
 run_frames = []
+big_run_frames = []
 
+
+big_jump_frame2 = mario_sheet.subsurface(32*24, 0,32,32)
+big_jump_frame2 = pygame.transform.scale(big_jump_frame2,
+                                         (80,80))
+big_jump_frames = [big_jump_frame2,big_jump_frame2]
 jump_frame2 = mario_sheet.subsurface(32*15 ,0,32,32)
-
 jump_frame2 = pygame.transform.scale(jump_frame2,(50,50))
 jump_frames = [jump_frame2,jump_frame2]
 frame_width = 32
@@ -64,10 +74,24 @@ for i in range(9,12):
 
     run_frames.append(frame)
 
-
+for i in range(18,21):
+    frame = mario_sheet.subsurface(
+       (
+        i*frame_width,
+        0,
+        frame_width,
+        frame_height
+       )
+    )
+    frame = pygame.transform.scale(
+        frame,
+        (80,80)
+    )
+    big_run_frames.append(frame)
 
 
 OverWorld_image = pygame.image.load("Mario1\Tilesets\OverWorld.png")
+items_images = pygame.image.load("Mario1\Misc\Items.png")
 OverWorld_image_height = OverWorld_image.get_height()
 OverWorld_image_width = OverWorld_image.get_width()
 tile_size = 50
@@ -82,7 +106,11 @@ dirt_tile3 = OverWorld_image.subsurface((32, 0, 16, 16))
 dirt_tile4= OverWorld_image.subsurface((48,0,16,16))
 question_block_image = OverWorld_image.subsurface((64, 0, 16, 16))
 
-
+mushroom_image1 = items_images.subsurface((0,0,16,16))
+mushroom_image1 = pygame.transform.scale(
+    mushroom_image1,
+    (50,50)
+)
 dirt_tile1 = pygame.transform.scale(
     dirt_tile1,
     (50,50)
@@ -156,7 +184,7 @@ coin_frames = [
 coin_frame_index = 0
 coin_animation_speed = 0.15
 ground_rect = pygame.Rect(0,500,5000,100)
-
+count = 0
 enemies_images = []
 enemies = []
 damage_cooldown = 0
@@ -187,9 +215,9 @@ world_map = [
 
 "..k....o......k......o......k....or......k..........o.......o......k........or.........k....................k.",
 
-".......e....e.......................e.............e........................e..........e.............................e",
+".......e....e......................e.............e........................e..........e.............................e",
 
-"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
 
 "hhhhhhhhhhhhhhhhhhhhhhh"
 
@@ -208,6 +236,7 @@ solid_tiles = []
 decorative_tiles = []
 interactive_tiles = []
 flying_coins = []
+mushrooms = []
 tile_images = {
 
     "g": grass_tile,
@@ -223,6 +252,7 @@ print(len(world_map[0]))
 
 
 player_speed = 5
+countdown = 0
 facing_right = True
 platforms = []
 
@@ -369,6 +399,11 @@ game_over_sound = pygame.mixer.Sound("Mario1\sounds\game_over.mp3")
 font = pygame.font.SysFont(None,40)
 spawn_x = 100
 spawn_y = 300
+
+
+
+
+
 while running:
     if player_health<=0:
         player_rect.x = spawn_x
@@ -433,16 +468,31 @@ while running:
                 player_rect.top = platform["rect"].bottom
                 velocity_y = 0
                 if platform["type"] == "q":
+                    count+=1
                     if not platform["used"]:
                         platform["used"] = True
-                        
-                        flying_coins.append({
-                            "x" : rect.x,
-                            "y" : rect.y,
-                            "velocity_y": -8,
-                            "timer" : 30
-                        })
-                        score+=1
+                        if count % 2==0:
+                            flying_coins.append({
+                                "x" : rect.x,
+                                "y" : rect.y,
+                                "velocity_y": -8,
+                                "timer" : 30
+                            })
+                            score+=1
+                        else:
+                            mushrooms.append({
+                                "x" : rect.x,
+                                "y" : rect.y-50,
+                                "velocity_y" : -8,
+                                "rect" : (
+                                    rect.x,
+                                    rect.y-50,
+                                    tile_size,
+                                    tile_size
+                                )
+                                }
+                            )
+
                     platform["used"]= True
                     platform["type"] = "d3"
 
@@ -465,11 +515,23 @@ while running:
     
 
     for coin in flying_coins[:]:
+        
         coin["y"] += coin["velocity_y"]   
         coin["velocity_y"] += 0.5
         coin["timer"] -= 1
         if coin["timer"] <= 0:
-            flying_coins.remove(coin)       
+            flying_coins.remove(coin) 
+
+    for mushroom in mushrooms[:]:
+        
+        if player_rect.colliderect(mushroom["rect"]):
+            print(True)
+            player_state = "big"
+            player_rect.height = 100
+            countdown = 50
+            mushrooms.remove(mushroom)
+         
+  
     if damage_cooldown > 0:
             damage_cooldown-=1
 
@@ -570,13 +632,16 @@ while running:
 
             #player take damage
             else:
-                
-                if damage_cooldown == 0:
-                    
-                    print(f"player damaged")
-                    player_health-=1
-                    print(player_health)
+                if player_state == "big":
+                    player_state = "small"
                     damage_cooldown = 49
+                else:
+                    if damage_cooldown == 0:
+                        
+                        print(f"player damaged")
+                        player_health-=1
+                        print(player_health)
+                        damage_cooldown = 49
                     # damage_sound.play()
 
 
@@ -587,11 +652,14 @@ while running:
         # game_over_sound.play()
     
     
+
+    #player animation
     if keys[pygame.K_SPACE] and is_grounded:
-        velocity_y = -15
+        if player_state == "big":
+            velocity_y = -19
+        else:
+            velocity_y = -12
         # jump_sound.play()
-
-
 
     if keys[pygame.K_UP] and is_grounded:
         player_rect.y -= player_speed
@@ -601,8 +669,10 @@ while running:
     if player_rect.x < 0:
         player_rect.x = 0
 
-    if player_rect.right > ground_rect.width:
-        player_rect.right = ground_rect.width
+    if player_rect.right > ground_rect.width+670:
+        # for i in range(3000):
+        #     print(i)
+        player_rect.right = 0
         
     if velocity_y > 15:
          velocity_y = 15 
@@ -612,22 +682,47 @@ while running:
     camera_x += (target_camera_x - camera_x ) * 0.1
     camera_x = int(camera_x)
     screen.fill((107,140,255))
-    
-
-    if not is_grounded:
-        frame_index = 0
-        current_animation = jump_frames
-
-    elif is_moving:
-        current_animation = run_frames
-        frame_index += animation_speed
-        if frame_index >= len(current_animation):
-            frame_index = 0
-
+    if countdown >= 0:
+        countdown -= 0.1
     else:
-        frame_index = 0
-        current_animation = idle_frames
-    current_frame = current_animation[int(frame_index)]
+        player_state = "small"
+    if player_state == "big":
+        old_bottom = player_rect.bottom
+        player_rect.height = 80
+        player_rect.bottom = old_bottom
+        if not is_grounded:
+            frame_index = 0
+            current_animation = big_jump_frames
+
+        elif is_moving:
+            current_animation = big_run_frames
+            frame_index += animation_speed
+            if frame_index >= len(current_animation):
+                frame_index = 0
+
+        else:
+            frame_index = 0
+            current_animation = big_idle_frames
+        current_frame = current_animation[int(frame_index)]
+    else:
+        old_bottom = player_rect.bottom
+        player_rect.height = 50
+        player_rect.bottom = old_bottom
+
+        if not is_grounded:
+            frame_index = 0
+            current_animation = jump_frames
+
+        elif is_moving:
+            current_animation = run_frames
+            frame_index += animation_speed
+            if frame_index >= len(current_animation):
+                frame_index = 0
+
+        else:
+            frame_index = 0
+            current_animation = idle_frames
+        current_frame = current_animation[int(frame_index)]
 
 
     if not facing_right:
@@ -639,6 +734,9 @@ while running:
         
     if player_rect.y<=0:
         player_rect.y = 0
+
+
+
     
     for platform in solid_tiles:
         
@@ -733,7 +831,7 @@ while running:
                     platform[1].y
                 )
             )
-
+    
     screen.blit(
         current_frame,
         (player_rect.x-camera_x,
@@ -798,6 +896,14 @@ while running:
             # coin_sound.play()
 
 
+    for mushroom in mushrooms:
+        screen.blit(
+            mushroom_image1,
+            (
+                mushroom["x"]-camera_x,
+                mushroom["y"]
+            )
+        )
 
     score_text = font.render(
         f"Score: {score}",
@@ -849,7 +955,7 @@ while running:
             )
         )
 
-   
+
     pygame.display.update()
 
 
